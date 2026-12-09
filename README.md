@@ -2,13 +2,13 @@
 
 ## 📌 Project Overview
 
-This is an end-to-end UI, API, and load testing automation framework built using **Playwright** with **TypeScript** for the OrangeHRM application.
+This is an end-to-end UI and API automation framework built using **Playwright** with **TypeScript** for the OrangeHRM application.
 
 The framework follows the **Page Object Model (POM)** design pattern and focuses on clean architecture, reusable components, maintainability, and scalable test automation practices.
 
-It includes automated coverage for authentication, dashboard validation, employee lifecycle management, admin user management, logout, authenticated API validation, and API CRUD operations. A lightweight **k6** script is also included for basic login load testing.
+It includes automated coverage for authentication, dashboard validation, employee management, admin user management, logout, and authenticated API validation.
 
-The framework includes **GitHub Actions CI integration** with dedicated workflows for full test runs, smoke tests, and manual regression runs.
+The framework also includes **GitHub Actions CI integration** to run smoke tests automatically on push and pull request events.
 
 ---
 
@@ -21,22 +21,17 @@ The framework includes **GitHub Actions CI integration** with dedicated workflow
 - GitHub Actions
 - dotenv
 - Allure Reporting
-- k6 (load testing)
 
 ---
 
-## 📂 Project Structure
+## 3. Project structure
 
 ```text
 OrangeHRM
 │
 ├── .github/workflows
-│   ├── playwright.yml            # Full suite (chromium) on push / PR
-│   ├── playwright-smoke.yml      # @smoke tests on push / PR (chromium + firefox matrix)
-│   └── playwright-regression.yml # @regression tests, manual (workflow_dispatch)
-│
-├── api
-│   └── OrangeHrmApiClient.ts
+│   ├── playwright-smoke.yml
+│   └── playwright-regression.yml
 │
 ├── constants
 │   ├── Routes.ts
@@ -45,15 +40,11 @@ OrangeHRM
 ├── fixtures
 │   └── fixtures.ts
 │
-├── k6
-│   └── login-load.js             # k6 load test for the login endpoint
-│
 ├── pages
 │   ├── BasePage.ts
 │   ├── LoginPage.ts
 │   ├── DashboardPage.ts
-│   ├── AdminPage.ts
-│   ├── AddUserPage.ts
+│   ├── LogoutPage.ts
 │   ├── PIMPage.ts
 │   ├── AddEmployeePage.ts
 │   ├── EmployeeDetailsPage.ts
@@ -61,22 +52,11 @@ OrangeHRM
 │   └── LogoutPage.ts
 │
 ├── tests
-│   ├── Admin
-│   │   └── adduser.spec.ts               # @regression
-│   ├── API
-│   │   ├── apiCrud.spec.ts               # POST / GET / PUT CRUD flow
-│   │   ├── apiValidation.spec.ts         # @regression
-│   │   ├── ApiEndpoints.ts
-│   │   └── OrangeHrmApiClient.ts
 │   ├── Authentication
-│   │   ├── loginpage.spec.ts
-│   │   └── logout.spec.ts
+│   ├── Admin
 │   ├── Employee E2E
-│   │   └── addeditdeleteEmployee.spec.ts # @regression
-│   ├── Smoke
-│   │   └── dashboard.spec.ts             # @smoke
-│   ├── adminpage.spec.ts                 # Admin navigation check
-│   └── auth.setup.ts
+│   ├── API
+│   └── Smoke
 │
 ├── test-data
 │   ├── login.json
@@ -91,12 +71,10 @@ OrangeHRM
 ├── playwright.config.ts
 ├── package.json
 ├── package-lock.json
-├── .env
+├── .env.example
 ├── .gitignore
 └── README.md
 ```
-
-Generated at runtime (git-ignored): `playwright-report/`, `test-results/`, `allure-results/`, `allure-report/`, `playwright/.auth/`.
 
 ---
 
@@ -111,40 +89,71 @@ Generated at runtime (git-ignored): `playwright-report/`, `test-results/`, `allu
 - Reusable constants and utility classes
 - Dynamic employee ID and username generation
 - Smoke and regression test tagging
-- UI automation, authenticated API validation, and API CRUD testing
-- k6 script for login endpoint load testing
+- UI automation and authenticated API validation
 - HTML reporting with screenshots, videos, and traces on failure
 - Allure Reporting support
 - Cross-browser execution with Chromium, Firefox, and WebKit
 - Mobile device emulation using Playwright device profiles
-- GitHub Actions CI integration across three workflows (full suite, smoke, regression)
+- GitHub Actions CI integration
 - GitHub Actions browser matrix for smoke tests
+- Manual regression workflow using GitHub Actions
 
 ---
 
 ## ✅ Automated Coverage
 
-- Authentication (login, logout)
+- Authentication
 - Dashboard validation
-- Admin user management (add user, navigation)
-- Employee lifecycle flow (add, edit, delete)
+- Admin user management
+- Employee lifecycle flow
+- Logout and session validation
 - Authenticated API validation
-- API CRUD operations (POST / GET / PUT)
-- Login endpoint load testing (k6)
 
 ---
 
-## ⚙️ Environment Configuration
+## 🔁 GitHub Actions CI
 
-Create a `.env` file in the project root with:
+The project includes GitHub Actions workflows for smoke and regression test execution.
 
-```env
-ORANGEHRM_BASE_URL=https://opensource-demo.orangehrmlive.com
-ORANGEHRM_USERNAME=Admin
-ORANGEHRM_PASSWORD=admin123
+### Smoke Test Workflow
+
+Smoke tests run automatically on:
+
+- Push
+- Pull request
+
+Workflow file:
+
+```text
+.github/workflows/playwright-smoke.yml
 ```
 
-`global-setup.ts` uses these values to log in once and save the authenticated session to `playwright/.auth/user.json`, which every project (`chromium`, `firefox`, `mobile-chrome`, `mobile-safari`) reuses as `storageState`.
+The smoke workflow runs tests using a browser matrix for:
+
+- Chromium
+- Firefox
+
+Smoke test command:
+
+```bash
+npx playwright test --grep "@smoke"
+```
+
+### Manual Regression Workflow
+
+Regression tests can be triggered manually from GitHub Actions using `workflow_dispatch`.
+
+Workflow file:
+
+```text
+.github/workflows/playwright-regression.yml
+```
+
+Regression test command:
+
+```bash
+npx playwright test --grep "@regression" --project=chromium
+```
 
 ---
 
@@ -158,15 +167,18 @@ npm install
 
 Install Playwright browsers:
 
-```bash
-npx playwright install
+```ts
+await expect(page).toHaveURL(/dashboard\/index/);
+await expect(toastMessage).toContainText('Successfully Updated');
+await expect(heading).toBeVisible();
+expect(response.status()).toBe(200);
 ```
 
 ---
 
 ## ▶️ Execute Tests
 
-Run the full suite (all configured projects):
+Run all tests:
 
 ```bash
 npx playwright test
@@ -175,107 +187,83 @@ npx playwright test
 Run smoke tests:
 
 ```bash
-npx playwright test --grep "@smoke"
+# 1. Install the packages from package.json
+npm install
+
+# 2. Download the browsers Playwright uses
+npx playwright install
+
+# 3. Create your .env file from the template (Windows PowerShell: copy .env.example .env)
+cp .env.example .env
 ```
 
-Run regression tests:
+> Always run commands from the project folder (the one that contains `playwright.config.ts`). Otherwise Playwright can't find the config and you'll see `Project(s) "chromium" not found`.
+
+### Run tests
 
 ```bash
-npx playwright test --grep "@regression"
+npm test                      # all tests, all 4 browsers/devices
+npm run test:chromium         # all tests, Chromium only
+npm run test:headed           # Chromium, with a visible browser
+npm run test:smoke            # only @smoke tests
+npm run test:regression       # only @regression tests
 ```
 
-Run tests on a specific browser:
+Run one file or one test:
 
 ```bash
-npx playwright test --project=chromium
-npx playwright test --project=firefox
-npx playwright test --project=webkit
+npx playwright test tests/Smoke/dashboard.spec.ts --project=chromium
+npx playwright test "tests/Employee E2E/addeditdeleteEmployee.spec.ts" --project=chromium
+npx playwright test -g "Logout" --project=chromium
 ```
 
-Run mobile emulation smoke tests:
+> If your `.env` contains `CI=1`, tests run headless and retry once, like on GitHub. Remove that line to see the browser locally.
+
+---
+
+## 12. Important Playwright commands
+
+| Command | What it does |
+|---|---|
+| `npx playwright test` | Run all tests |
+| `npx playwright test <file>` | Run one test file |
+| `npx playwright test -g "name"` | Run tests whose title contains "name" |
+| `npx playwright test --grep @smoke` | Run tests with the `@smoke` tag |
+| `npx playwright test --project=chromium` | Run on one browser/project |
+| `npx playwright test --headed` | Show the browser while running |
+| `npx playwright test --debug` | Step through the test line by line (Playwright Inspector) |
+| `npx playwright test --ui` | Interactive UI mode: pick tests, watch them, time-travel through steps |
+| `npx playwright test --retries=2` | Retry failed tests |
+| `npx playwright test --workers=2` | Run 2 tests in parallel |
+| `npx playwright show-report` | Open the last HTML report |
+| `npx playwright show-trace <trace.zip>` | Open a trace file of a failed test |
+| `npx playwright codegen <url>` | Record your clicks and generate test code and locators |
+| `npx playwright install` | Download the browsers |
+
+---
+
+## 13. Reports
+
+### Playwright HTML report
+
+Created automatically after every run in `playwright-report/`.
 
 ```bash
 npx playwright test --grep "@smoke" --project=mobile-chrome
 npx playwright test --grep "@smoke" --project=mobile-safari
 ```
 
-### Run tests by folder (Chromium)
+Run employee E2E test:
 
 ```bash
-# Admin
-npx playwright test tests/Admin --project=chromium
-
-# API
-npx playwright test tests/API --project=chromium
-
-# Authentication
-npx playwright test tests/Authentication --project=chromium
-
-# Employee E2E
-npx playwright test "tests/Employee E2E" --project=chromium
-
-# Smoke
-npx playwright test tests/Smoke --project=chromium
-
-# Top-level admin navigation spec
-npx playwright test tests/adminpage.spec.ts --project=chromium
+npx playwright test "tests/Employee E2E/addeditdeleteEmployee.spec.ts"
 ```
 
-Add `--headed` to any command above to watch the browser while it runs, e.g. `npx playwright test tests/Smoke --project=chromium --headed`.
-
-Run a single spec file:
+Run API validation test:
 
 ```bash
-npx playwright test tests/API/apiValidation.spec.ts --project=chromium
+npx playwright test tests/API/apiValidation.spec.ts
 ```
-
----
-
-## 🚦 Load Testing (k6)
-
-`k6/login-load.js` sends load against the login endpoint and asserts on response status and latency thresholds. Requires [k6](https://k6.io/docs/get-started/installation/) installed separately (it is not an npm dependency).
-
-```bash
-k6 run k6/login-load.js
-```
-
----
-
-## 🔁 GitHub Actions CI
-
-The project runs three GitHub Actions workflows, all against the public OrangeHRM demo site (repo secrets `ORANGEHRM_BASE_URL`, `ORANGEHRM_USERNAME`, `ORANGEHRM_PASSWORD` override the demo defaults when set).
-
-### Full Suite Workflow
-
-Runs on every push and pull request, Chromium only.
-
-Workflow file: `.github/workflows/playwright.yml`
-
-```bash
-npx playwright test --project=chromium
-```
-
-### Smoke Test Workflow
-
-Runs on every push and pull request, across a Chromium + Firefox matrix.
-
-Workflow file: `.github/workflows/playwright-smoke.yml`
-
-```bash
-npx playwright test --grep "@smoke" --project=chromium
-```
-
-### Manual Regression Workflow
-
-Triggered manually via `workflow_dispatch`.
-
-Workflow file: `.github/workflows/playwright-regression.yml`
-
-```bash
-npx playwright test --grep "@regression" --project=chromium
-```
-
-Each workflow uploads the Playwright HTML report as a build artifact.
 
 ---
 
@@ -287,13 +275,13 @@ View the Playwright HTML report:
 npx playwright show-report
 ```
 
-Generate the Allure report:
+Generate Allure report:
 
 ```bash
 npx allure-commandline generate allure-results --clean -o allure-report
 ```
 
-Open the Allure report:
+Open Allure report:
 
 ```bash
 npx allure-commandline open allure-report
@@ -303,30 +291,9 @@ The framework captures screenshots, videos, and trace files on failure.
 
 ---
 
-## 📝 Design Notes
-
-### Employee E2E flow (`tests/Employee E2E/addeditdeleteEmployee.spec.ts`)
-
-Adds an employee, edits their job details, then deletes them in the same test so the shared demo site doesn't accumulate data. Known weak spots:
-
-- The employee is always named "Lakshmi Test"; leftover records from a previously failed run could match the same search and be selected instead of the row just created.
-- Row selection during delete relies on `.first()` and `input.nth(1)`, which depend on DOM order rather than a locator scoped to the created employee's ID.
-- `clickSave` uses a fixed `waitForTimeout(2000)` instead of waiting on the URL or a success toast.
-
-### `tests/auth.setup.ts` vs `global-setup.ts`
-
-`global-setup.ts` is the active authentication path wired into `playwright.config.ts` and runs once per test session. `tests/auth.setup.ts` is a standalone Playwright test-style setup script that is not currently referenced by any project's `dependencies` — keep in mind if consolidating auth logic later.
-
-### Duplicate API client
-
-`api/OrangeHrmApiClient.ts` (root) and `tests/API/OrangeHrmApiClient.ts` are two separate implementations of the same client. Only the one in `tests/API` (used with `ApiEndpoints.ts`) is currently exercised by the specs.
-
----
-
 ## 🔮 Future Enhancements
 
 - Additional API automation scenarios
-- Expand k6 load testing beyond the login endpoint
 - Enhanced CI reporting
 - Docker support
 - Test data cleanup strategy
@@ -337,7 +304,7 @@ Adds an employee, edits their job details, then deletes them in the same test so
 
 ## 📌 Project Progress
 
-### 25 Aug 2026 : Phase 2 updates
+### 25 Aug 2026 : Phase 2 updates:
 
 - Integrated GitHub Actions CI workflow
 - Configured smoke tests to run on push and pull request events
@@ -350,7 +317,7 @@ Adds an employee, edits their job details, then deletes them in the same test so
 - Added dashboard smoke test for CI validation
 - Updated README with CI badge and project progress
 
-### 28 Aug 2026 : Phase 3 updates
+### 28 Aug 2026 : Phase 3 updates:
 
 - Added Allure Reporting support
 - Generated and opened Allure reports locally
@@ -362,7 +329,7 @@ Adds an employee, edits their job details, then deletes them in the same test so
 - Added manual regression workflow using GitHub Actions
 - Configured manual regression execution using `workflow_dispatch`
 
-### 31 Aug 2026 : Phase 4 API updates
+### 31 Aug 2026 : Phase 4 API updates:
 
 - Refactored API validation using a reusable API client
 - Moved dashboard API request logic out of the spec file
@@ -370,22 +337,99 @@ Adds an employee, edits their job details, then deletes them in the same test so
 - Added TypeScript response typing for API validation
 - Added reusable API endpoint constants
 - Validated API tests as part of regression execution
+---
+## 🤝 Website : https://opensource-demo.orangehrmlive.com/web/index.php/auth/login
+---
 
-### 23 Sep 2026 : Phase 5 updates
+## 🤝 Contributions
 
-- Added `apiCrud.spec.ts` covering POST / GET / PUT API CRUD flows
-- Added `playwright.yml` full-suite CI workflow (Chromium) on push and pull request
-- Raised the default per-test timeout to 90s to accommodate the slower multi-step Add User flow
-- Added a k6 script (`k6/login-load.js`) for login endpoint load testing
-- Removed password logging from `global-setup.ts` to avoid leaking credentials in CI output
-- Added CI env fallbacks to the demo site so workflows don't fail when repo secrets are unset
+This is a personal QA/SDET portfolio project created for learning, practice, and showcasing automation framework development skills.
+Suggestions, feedback, and improvements are welcome. If you would like to contribute:
+
+- Fork the repository
+- Create a new feature branch
+- Make your changes
+- Raise a pull request with a clear description
+
+Please ensure that any contribution follows clean coding practices and maintains the existing framework structure.
 
 ---
 
-## 🤝 Website
+## 📜 Copyright and Usage
 
-https://opensource-demo.orangehrmlive.com/web/index.php/auth/login
+This project is created and maintained by **Lekshmi Mahadevan** as part of a personal automation testing portfolio.
+You are welcome to refer to this repository for learning and educational purposes. Please do not copy, republish, or claim this project as your own work without proper credit.
+If you use any part of this framework as a reference, kindly provide appropriate attribution to the original repository.
 
----
 
 
+npx playwright test tests/Admin --project=chromium --headed
+
+npx playwright test tests/API --project=chromium --headed
+
+npx playwright test tests/Authentication --project=chromium --headed
+
+npx playwright test tests/Smoke --project=chromium --headed
+
+Employee E2E workflow
+
+The file is tests/Employee E2E/addeditdeleteEmployee.spec.ts. It has one test, tagged @regression, that adds an employee, edits their job details, and deletes them. It uses the Page Object Model: the spec only calls page-object methods, and the locators live in pages/.
+
+Setup, before the test body runs
+
+1. Global setup (global-setup.ts) logs in once and saves the session to playwright/.auth/user.json.
+2. The chromium project loads that file as storageState. The test therefore starts already logged in, with no login steps.
+3. Fixtures (fixtures/fixtures.ts) create the page objects (pimPage, addEmployeePage, and so on) and inject them into the test.
+4. Test data:
+   - employee.json supplies Lakshmi / M / Test and the profile picture path.
+   - RandomGenerator.generateEmployeeId() produces a random 6-digit ID, so repeated runs don't collide on the unique Employee Id field.
+
+Step by step
+
+1. Open the dashboard
+
+- page.goto(Routes.DASHBOARD) goes to /web/index.php/dashboard/index. The relative path is resolved against baseURL.
+- dashboardPage.verifyDashboardLoaded() confirms the session is valid and the app is ready.
+
+2. Go to PIM, then Add Employee
+
+- pimPage.navigateToPIM() first calls openSideMenuIfCollapsed() in BasePage. It waits for the top bar and clicks the hamburger only if it is visible, which matters at mobile widths. It then clicks the "PIM" menu item.
+- pimPage.clickAddEmployee() clicks the "Add Employee" link.
+
+3. Add the employee (AddEmployeePage.addEmployee)
+
+It runs six sub-steps in order:
+- Fill first, middle and last name. Their locators are the input[name=...] attributes.
+- Clear and fill Employee Id. Its locator is the input group whose text starts with "Employee Id".
+- Upload the picture with setInputFiles on input[type=file], using test-data/profile.jpg.
+- Click Save, then wait 2 seconds for the navigation to settle.
+- verifyEmployeeCreated() asserts that the URL matches viewPersonalDetails and that the "Personal Details" heading is visible. This proves the record was created and the app redirected to the new employee's page.
+
+4. Edit job details (EmployeeDetailsPage.updateJobDetails)
+
+The test is still on the new employee's profile.
+- Click the Job tab.
+- Job Title: open the dropdown and pick option index 1. Index 0 is the "-- Select --" placeholder, so the code throws if there are 1 or fewer options. It logs the chosen text (this run picked "Account Assistant").
+- Employment Status: same approach (this run picked "Freelance").
+- Click Save (the first Save button on the page).
+- Assert that the toast contains "Successfully Updated".
+
+5. Delete the employee (DeleteEmployeePage.deleteEmployee("Lakshmi Test"))
+
+- navigateToEmployeeList: click the "Employee List" tab and wait for the viewEmployeeList URL.
+- searchEmployee: type the full name into the Employee Name box and click Search. That box is found with page.locator('input').nth(1).
+- selectEmployee: tick the first checkbox in the results.
+- clickDelete: click the trash-icon button. The bulk Delete button only appears once a row is selected.
+- confirmDelete: click "Yes, Delete" in the confirmation dialog.
+- verifyEmployeeDeleted: wait up to 10 seconds for a "Successfully Deleted" toast.
+
+Design notes and weak spots
+
+- Cleanup is part of the test. The employee created in step 3 is removed in step 5, so the shared demo site doesn't fill up. If the test fails between those steps, the employee is left behind.
+- The delete step is fragile.
+  - The name is always "Lakshmi Test". Leftover records from earlier failed runs would match too.
+  - .first() on the checkbox could then tick the wrong row, or the header "select all" box.
+  - input.nth(1) depends on DOM order.
+  - Safer options: use a unique name per run, as adduser.spec.ts does with generateEmployee(), or add a locator for the row containing the employee ID.
+- The 2-second waitForTimeout in clickSave is a fixed sleep. Waiting on the URL or a toast would be faster and more reliable.
+- Timing: the run takes about 20 seconds on the slow demo site, well inside the 90-second timeout I set.
